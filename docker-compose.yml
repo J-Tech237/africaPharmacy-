@@ -6,15 +6,14 @@ services:
     ports:
       - "27017:27017"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
+      
       MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-africapharmacy}
     volumes:
       - mongodb_data:/data/db
-      - ./mongodb-keyfile:/etc/mongo/mongodb-keyfile
+      
     networks:
       - africapharmacy-network
-    command: mongod --replSet rs0 --bind_ip_all --keyFile /etc/mongo/mongodb-keyfile --auth
+    command: mongod --replSet rs0 --bind_ip_all --noauth
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -33,7 +32,7 @@ services:
       - ./.env.docker
     environment:
       # Database - Updated for replica set
-      DATABASE_URL: mongodb://${MONGO_ROOT_USERNAME:-admin}:${MONGO_ROOT_PASSWORD:-password123}@mongodb:27017/${MONGO_DATABASE:-africapharmacy}?authSource=admin&replicaSet=rs0
+      DATABASE_URL: mongodb://mongodb:27017/${MONGO_DATABASE:-africapharmacy}?replicaSet=rs0
       
       # NextAuth
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
@@ -87,11 +86,11 @@ services:
         done
 
         echo "Checking if replica set is already initialized..."
-        if mongosh --host mongodb:27017 -u admin -p password123 --authenticationDatabase admin --eval 'rs.status().ok' | grep -q "1"; then
+        if mongosh --host mongodb:27017 --eval 'rs.status().ok' | grep -q "1"; then
           echo "Replica set already initialized. Skipping rs.initiate()."
         else
           echo "MongoDB healthy. Initializing replica set..."
-          mongosh --host mongodb:27017 -u admin -p password123 --authenticationDatabase admin --eval '
+          mongosh --host mongodb:27017 --eval '
           rs.initiate(
             {
               _id: "rs0",
@@ -111,9 +110,8 @@ services:
     ports:
       - "8081:8081"
     environment:
-      ME_CONFIG_MONGODB_ADMINUSERNAME: ${MONGO_ROOT_USERNAME:-admin}
-      ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_ROOT_PASSWORD:-password123}
-      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_ROOT_USERNAME:-admin}:${MONGO_ROOT_PASSWORD:-password123}@mongodb:27017/?replicaSet=rs0
+      
+      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/?replicaSet=rs0
       ME_CONFIG_BASICAUTH: false
     depends_on:
       mongodb:
